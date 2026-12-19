@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/film_provider.dart';
 import '../models/film.dart';
+import '../providers/session_provider.dart';
+import '../providers/theme_provider.dart';
+import '../widgets/affiche.dart';
 
 class AccueilPage extends StatefulWidget {
   const AccueilPage({super.key});
@@ -12,29 +15,47 @@ class AccueilPage extends StatefulWidget {
 }
 
 class _AccueilPageState extends State<AccueilPage> {
-  String searchQuery = ''; // Stocker la requête de recherche
+  
+  final TextEditingController _searchController = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    Provider.of<FilmProvider>(context, listen: false).chargerFilms();
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
-
   @override
   Widget build(BuildContext context) {
     final filmProvider = Provider.of<FilmProvider>(context);
+    final session = context.watch<SessionProvider>();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Accueil', style: TextStyle(color: Colors.white)),
-        centerTitle: true,
-        backgroundColor: const Color.fromARGB(255, 78, 34, 236),
+        title: const Text('Accueil'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.more_vert),
-            onPressed: () {
-              _showPopupMenu(context);
+          PopupMenuButton<ThemeMode>(
+            icon: const Icon(Icons.brightness_6),
+            tooltip: 'Thème',
+            initialValue: context.watch<ThemeProvider>().mode,
+            onSelected: context.read<ThemeProvider>().changer,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: ThemeMode.system, child: Text('Automatique')),
+              PopupMenuItem(value: ThemeMode.light, child: Text('Clair')),
+              PopupMenuItem(value: ThemeMode.dark, child: Text('Sombre')),
+            ],
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.account_circle),
+            tooltip: 'Compte',
+            onSelected: (v) {
+              if (v == 'logout') context.read<SessionProvider>().deconnexion();
             },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                enabled: false,
+                child: Text(session.user?.displayName ?? session.user?.email ?? ''),
+              ),
+              const PopupMenuItem(value: 'logout', child: Text('Se déconnecter')),
+            ],
           ),
         ],
       ),
@@ -42,133 +63,142 @@ class _AccueilPageState extends State<AccueilPage> {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.grey[200],
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: TextField(
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        hintText: 'Rechercher un film...',
-                        icon: Icon(Icons.search),
-                      ),
-                      onChanged: (query) {
-                        setState(() {
-                          searchQuery = query; // Mettre à jour la requête
-                        });
-                      },
-                    ),
-                  ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: 'Rechercher un film...',
+                  icon: const Icon(Icons.search),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchController.clear();
+                            filmProvider.effacerSuggestions();
+                            setState(() {});
+                          },
+                        ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.search), // Bouton de recherche
-                  onPressed: () {
-                    if (searchQuery.isNotEmpty) {
-                      filmProvider.rechercherFilms(searchQuery);
-                      Navigator.pushNamed(context,
-                          '/resultats-recherche'); // Naviguer vers les résultats
-                    }
-                  },
-                ),
-              ],
+                onChanged: (q) {
+                  setState(() {});
+                  context.read<FilmProvider>().chargerSuggestions(q);
+                },
+                onSubmitted: (q) async {
+                  if (q.trim().isEmpty) return;
+                  await context.read<FilmProvider>().rechercherFilms(q.trim());
+                  if (!mounted) return;
+                  // ignore: use_build_context_synchronously
+                  Navigator.pushNamed(context, '/resultats-recherche');
+                },
+              ),
             ),
             const SizedBox(height: 20),
             Expanded(
-              child: ListView(
-                children: [
-                  _buildFilmSection(
-                      'Films à l\'affiche', filmProvider.filmsPlayingNow),
-                  _buildFilmSection(
-                      'Films populaires', filmProvider.filmsPopulaires),
-                  _buildFilmSection('À découvrir', filmProvider.filmsDecouvrir),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            const DrawerHeader(
-              decoration: BoxDecoration(
-                color: Color.fromARGB(255, 20, 157, 236),
-              ),
-              child: Text(
-                'Menu',
-                style: TextStyle(color: Colors.white, fontSize: 24),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.favorite),
-              title: const Text('Mes Favoris'),
-              onTap: () {
-                Navigator.pushNamed(context, '/favoris');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.watch_later),
-              title: const Text('À regarder plus tard'),
-              onTap: () {
-                Navigator.pushNamed(context, '/regarder-plus-tard');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.download),
-              title: const Text('Téléchargements'),
-              onTap: () {
-                Navigator.pushNamed(context, '/films-telecharges');
-              },
+              child: (_searchController.text.trim().isNotEmpty &&
+                      filmProvider.suggestions.isNotEmpty)
+                  ? _buildSuggestions(filmProvider.suggestions)
+                  : _buildContenu(filmProvider),
             ),
           ],
         ),
       ),
     );
   }
-
-  void _showPopupMenu(BuildContext context) {
-    showMenu(
-      context: context,
-      position: const RelativeRect.fromLTRB(100, 100, 0, 0),
-      items: [
-        PopupMenuItem(
-          child: ListTile(
-            leading: const Icon(Icons.favorite),
-            title: const Text('Mes Favoris'),
-            onTap: () {
-              Navigator.pushNamed(context, '/favoris');
-            },
+  Widget _buildSuggestions(List<Film> films) {
+    return ListView.separated(
+      itemCount: films.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, i) {
+        final film = films[i];
+        return ListTile(
+          leading: SizedBox(
+            width: 40,
+            child: Affiche(url: film.afficheUrl),
           ),
-        ),
-        PopupMenuItem(
-          child: ListTile(
-            leading: const Icon(Icons.watch_later),
-            title: const Text('À regarder plus tard'),
-            onTap: () {
-              Navigator.pushNamed(context, '/regarder-plus-tard');
-            },
-          ),
-        ),
-        PopupMenuItem(
-          child: ListTile(
-            leading: const Icon(Icons.download),
-            title: const Text('Téléchargements'),
-            onTap: () {
-              Navigator.pushNamed(context, '/films-telecharges');
-            },
-          ),
-        ),
-      ],
+          title: Text(film.titre),
+          subtitle: film.anneeSortie > 0 ? Text('${film.anneeSortie}') : null,
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            Navigator.pushNamed(context, '/details', arguments: film);
+          },
+        );
+      },
     );
   }
+  Widget _buildContenu(FilmProvider fp) {
+    final vide = fp.filmsPlayingNow.isEmpty &&
+        fp.filmsPopulaires.isEmpty &&
+        fp.filmsDecouvrir.isEmpty;
 
+    if (vide && fp.chargement) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (vide) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off, size: 64, color: Colors.grey),
+              const SizedBox(height: 12),
+              const Text('Aucun film enregistré',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              const Text(
+                'Connectez-vous à internet pour charger les films. '
+                'Ils seront ensuite disponibles hors ligne.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: fp.chargerFilms,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Réessayer'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: fp.chargerFilms,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          if (fp.horsLigne)
+            Card(
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              child: ListTile(
+                leading: const Icon(Icons.wifi_off),
+                title: const Text('Mode hors ligne'),
+                subtitle: const Text('Derniers contenus enregistrés.'),
+                trailing: TextButton(
+                  onPressed: fp.chargerFilms,
+                  child: const Text('Réessayer'),
+                ),
+              ),
+            ),
+          _buildFilmSection('Films à l\'affiche', fp.filmsPlayingNow),
+          _buildFilmSection('Films populaires', fp.filmsPopulaires),
+          _buildFilmSection('À découvrir', fp.filmsDecouvrir),
+        ],
+      ),
+    );
+  }
   Widget _buildFilmSection(String title, List<Film> films) {
+    if (films.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10.0),
       child: Column(
@@ -194,13 +224,7 @@ class _AccueilPageState extends State<AccueilPage> {
                     },
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8.0),
-                      child: Image.network(
-                        film.afficheUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(Icons.error, color: Colors.red);
-                        },
-                      ),
+                        child: Affiche(url: film.afficheUrl),
                     ),
                   ),
                 );

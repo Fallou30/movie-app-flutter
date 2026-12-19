@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/film_provider.dart';
+import '../widgets/affiche.dart';
 
 class ResultatsRecherchePage extends StatelessWidget {
   const ResultatsRecherchePage({super.key});
@@ -10,14 +11,9 @@ class ResultatsRecherchePage extends StatelessWidget {
     return Consumer<FilmProvider>(
       builder: (context, filmProvider, child) {
         // Récupérer tous les films après la recherche
-        final films = [
-          ...filmProvider.filmsPlayingNow,
-          ...filmProvider.filmsPopulaires,
-          ...filmProvider.filmsDecouvrir,
-        ];
 
         // Filtrer les films selon la recherche si nécessaire
-        final filteredFilms = films.where((film) => film.titre.toLowerCase().contains(filmProvider.rechercheQuery.toLowerCase())).toList();
+        final filteredFilms = filmProvider.resultats; 
 
         return Scaffold(
           appBar: AppBar(
@@ -30,12 +26,7 @@ class ResultatsRecherchePage extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final film = filteredFilms[index];
                     return ListTile(
-                      leading: Image.network(
-                        film.afficheUrl,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(Icons.error, color: Colors.red);
-                        },
-                      ),
+                      leading: SizedBox(width: 50, height: 75, child: Affiche(url: film.afficheUrl)),
                       title: Text(film.titre),
                       subtitle: Text('Sortie : ${film.anneeSortie}'),
                       onTap: () {

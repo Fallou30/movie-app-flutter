@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "962308893435",
+    "project_id": "filmapp-72adf",
+    "storage_bucket": "filmapp-72adf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:962308893435:android:24525d5c06d619c6c85e5e",
+        "android_client_info": {
+          "package_name": "com.example.filmsmobileapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "962308893435-ej8dmc0b8jok13khidoo9d5sflia2cmo.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2hoqlasS8g0Lg1s1Ul0SnvOPR-ZDMQXQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "962308893435-ej8dmc0b8jok13khidoo9d5sflia2cmo.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "962308893435-3mn7krmu83b0m4c4r726uojdn6gobfu8.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.filmsmobileapp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

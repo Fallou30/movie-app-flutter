@@ -1,31 +1,65 @@
-import 'package:flutter/material.dart';
-import '/models/critique.dart';
-import '/providers/database_helper.dart';
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import '../models/critique.dart';
 
 class CritiqueProvider with ChangeNotifier {
-  final DatabaseHelper _databaseHelper = DatabaseHelper(); // Instance du DatabaseHelper
-  List<Critique> _critiques = []; // Liste des critiques
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final Map<int, List<Critique>> _parFilm = {};
+  final Map<int, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
+      _abonnements = {};
 
-  List<Critique> get critiques => _critiques;
+  CollectionReference<Map<String, dynamic>> _col(int filmId) =>
+      _db.collection('films').doc('$filmId').collection('commentaires');
 
-  // Charger les critiques depuis la base de données pour un film spécifique
+  List<Critique> getCritiquesPourFilm(int filmId) => _parFilm[filmId] ?? [];
+
+  // Écoute en direct les commentaires d'un film (un seul abonnement par film)
   Future<void> chargerCritiquesPourFilm(int filmId) async {
-    _critiques = await _databaseHelper.recupererCritiquesPourFilm(filmId);
-    notifyListeners();
+    if (_abonnements.containsKey(filmId)) return;
+    _abonnements[filmId] = _col(filmId)
+        .orderBy('date', descending: true)
+        .snapshots()
+        .listen((snap) {
+      _parFilm[filmId] = snap.docs.map(Critique.fromFirestore).toList();
+      notifyListeners();
+    }, onError: (e) => debugPrint('Commentaires: $e'));
   }
 
-  Future<void> ajouterCritique(Critique critique) async {
-    await _databaseHelper.ajouterCritique(critique); // Ajoute la critique à la base de données
-    _critiques.add(critique); // Ajoute la critique à la liste locale
-    notifyListeners();
+  Future<void> ajouterCritique(Critique c) async {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return;
+    final nom = (u.displayName?.trim().isNotEmpty ?? false)
+        ? u.displayName!
+        : (u.email?.split('@').first ?? 'Utilisateur');
+
+    final complet = Critique(
+      filmId: c.filmId,
+      contenu: c.contenu,
+      note: c.note,
+      uid: u.uid,
+      auteur: nom,
+    );
+    // Pas de await : hors ligne, la confirmation n'arrive qu'au retour du réseau
+    _col(c.filmId).add(complet.toFirestore()).catchError((e) {
+      debugPrint('Ajout commentaire: $e');
+      throw e;
+    });
   }
-  List<Critique> getCritiquesPourFilm(int filmId) {
-    // ignore: unrelated_type_equality_checks
-    return _critiques.where((critique) => critique.filmId == filmId).toList();
+
+  Future<void> supprimerCritique(Critique c) async {
+    if (c.id == null) return;
+    _col(c.filmId).doc(c.id).delete().catchError((e) {
+      debugPrint('Suppression commentaire: $e');
+    });
   }
-  Future<void> supprimerCritique(Critique critique) async {
-    await _databaseHelper.supprimerFilmById(critique.id); // Supprime la critique de la base de données
-    _critiques.remove(critique); // Supprime la critique de la liste locale
-    notifyListeners();
+
+  @override
+  void dispose() {
+    for (final s in _abonnements.values) {
+      s.cancel();
+    }
+    super.dispose();
   }
 }

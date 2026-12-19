@@ -1,31 +1,43 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class Critique {
-  final int id; // Utilisez String si vous préférez les IDs en tant que chaînes
+  final String? id;
   final int filmId;
-  final String contenu; // Renommé de 'critique' à 'contenu'
+  final String contenu;
   final int note;
+  final String? uid;
+  final String? auteur;
+  final DateTime? date;
 
   Critique({
-    required this.id,
+    this.id,
     required this.filmId,
-    required this.contenu, // Renommé ici aussi
+    required this.contenu,
     required this.note,
+    this.uid,
+    this.auteur,
+    this.date,
   });
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'filmId': filmId,
-      'contenu': contenu, // Renommé ici
-      'note': note,
-    };
-  }
+  Map<String, dynamic> toFirestore() => {
+        'filmId': filmId,
+        'contenu': contenu,
+        'note': note,
+        'uid': uid,
+        'auteur': auteur,
+        'date': FieldValue.serverTimestamp(),
+      };
 
-  factory Critique.fromMap(Map<String, dynamic> map) {
+  factory Critique.fromFirestore(DocumentSnapshot<Map<String, dynamic>> d) {
+    final m = d.data() ?? {};
     return Critique(
-      id: map['id'],
-      filmId: map['filmId'],
-      contenu: map['contenu'], // Renommé ici
-      note: map['note'],
+      id: d.id,
+      filmId: (m['filmId'] ?? 0) as int,
+      contenu: (m['contenu'] ?? '') as String,
+      note: (m['note'] ?? 0) as int,
+      uid: m['uid'] as String?,
+      auteur: m['auteur'] as String?,
+      date: (m['date'] as Timestamp?)?.toDate(),
     );
   }
 }

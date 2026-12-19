@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/film_provider.dart';
+import '../widgets/affiche.dart';
 
 class RegarderPlusTardPage extends StatelessWidget {
   const RegarderPlusTardPage({super.key});
@@ -12,7 +13,6 @@ class RegarderPlusTardPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('À Regarder Plus Tard'),
-        backgroundColor: const Color.fromARGB(255, 43, 34, 170),
       ),
       body: filmProvider.regarderPlusTard.isEmpty
           ? const Center(
@@ -34,12 +34,7 @@ class RegarderPlusTardPage extends StatelessWidget {
                   child: ListTile(
                     leading: ClipRRect(
                       borderRadius: BorderRadius.circular(8.0),
-                      child: Image.network(
-                        film.afficheUrl,
-                        width: 60,
-                        height: 90,
-                        fit: BoxFit.cover,
-                      ),
+                      child: Affiche(url: film.afficheUrl, width: 60, height: 90),
                     ),
                     title: Text(
                       film.titre,

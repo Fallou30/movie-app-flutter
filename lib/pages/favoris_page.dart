@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/film_provider.dart';
+import '../widgets/affiche.dart';
 
 class FavorisPage extends StatelessWidget {
   const FavorisPage({super.key});
@@ -12,7 +13,6 @@ class FavorisPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mes Favoris'),
-        backgroundColor: Colors.deepPurple,
       ),
       body: filmProvider.favoris.isEmpty
           ? const Center(
@@ -34,12 +34,7 @@ class FavorisPage extends StatelessWidget {
                   child: ListTile(
                     leading: ClipRRect(
                       borderRadius: BorderRadius.circular(8.0),
-                      child: Image.network(
-                        film.afficheUrl,
-                        width: 60,
-                        height: 90,
-                        fit: BoxFit.cover,
-                      ),
+                      child: Affiche(url: film.afficheUrl, width: 60, height: 90),
                     ),
                     title: Text(
                       film.titre,

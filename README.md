@@ -1,60 +1,118 @@
-# filmsmobileapp
+# Film App
 
-A new Flutter project.
+Application mobile Flutter de découverte de films : catalogue TMDB, comptes utilisateurs, favoris synchronisés, commentaires notés et mode hors ligne.
 
-## Getting Started
+Projet d'examen, testé sur Android.
 
-This project is a starting point for a Flutter application.
+## Fonctionnalités
 
-A few resources to get you started if this is your first Flutter project:
+- **Catalogue** : films à l'affiche, populaires et à découvrir (API TMDB)
+- **Recherche** : suggestions en direct dès la première lettre, résultats complets avec Entrée
+- **Détails** : synopsis, genres, durée, note, réalisateur, distribution, films similaires
+- **Bandes-annonces** lues dans l'application (YouTube)
+- **Comptes** : inscription, connexion et réinitialisation du mot de passe (Firebase Auth)
+- **Favoris** et **À regarder plus tard** synchronisés entre appareils (Firestore)
+- **Commentaires** partagés avec note en étoiles et moyenne de la communauté
+- **Hors ligne** : contenu et fiches consultés conservés, films sauvegardés, recherche filtrante
+- **Thème** clair, sombre ou automatique, mémorisé
+- **Navigation** par barre inférieure avec compteurs
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Technologies
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+| Domaine | Outils |
+|---|---|
+| Interface et état | Flutter (Material 3), Provider |
+| Données distantes | API TMDB, Firebase Auth, Cloud Firestore |
+| Stockage local | sqflite (cache et films sauvegardés), shared_preferences |
+| Médias | youtube_player_iframe, cached_network_image |
+| Réseau | http, connectivity_plus |
 
-[![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev/)
-*Badges des technologies utilisées*
+## Architecture
 
-Une brève description (1-2 phrases) du projet, de son objectif et de ce qu'il fait.
+```
+lib/
+├── main.dart             # Providers, thèmes, routes, AuthGate
+├── firebase_options.dart # Généré par flutterfire configure
+├── models/               # Film, FilmDetails, Critique
+├── services/             # ApiService (TMDB), CloudService (Firestore)
+├── providers/            # Session, Film, Critique, Theme, DatabaseHelper
+├── pages/                # Écrans (accueil, détails, favoris, connexion...)
+└── widgets/              # Composants réutilisables (Affiche)
+```
 
-## ✨ Fonctionnalités
+**Principe hors ligne** : le dernier contenu enregistré s'affiche immédiatement, puis il est actualisé si le réseau répond. Un bandeau signale le mode hors ligne.
 
-*   Liste détaillée des fonctionnalités principales.
-*   Ex: Recherche de films par titre, genre, acteur.
-*   Ex: Système de listes de favoris.
-*   Ex: Mode hors ligne.
+| Disponible hors ligne | Nécessite internet |
+|---|---|
+| Accueil, films et fiches déjà consultés | Nouveaux films et nouvelles fiches |
+| Favoris et À regarder plus tard | Connexion et inscription |
+| Films sauvegardés, recherche locale | Bandes-annonces, catalogue complet |
 
-## 🛠️ Technologies Utilisées
+## Installation
 
-*   **Frontend:** Flutter, Provider
-*   **Base de données:** SQLite
-*   **API:** TMDb API
-*   **Machine Learning:** Scikit-learn, Pandas, NumPy
+**Prérequis** : Flutter, JDK 17 ou 21, Android SDK, Node.js, compte Firebase, clé API TMDB.
 
-## 🚀 Installation et Démarrage
+1. Cloner le projet puis installer les dépendances :
+   ```
+   flutter pub get
+   ```
+2. **Clé TMDB** : la renseigner dans `lib/services/api_service.dart` (`apiKey`). Ne jamais publier une vraie clé : préférer `--dart-define` ou un fichier `.env` ignoré par Git.
+3. **Firebase** :
+   - Créer un projet, activer **Authentication → E-mail/Mot de passe** et **Firestore**
+   - Publier les règles de sécurité ci-dessous
+   - Configurer l'application :
+     ```
+     npm install -g firebase-tools
+     firebase login
+     dart pub global activate flutterfire_cli
+     flutterfire configure
+     ```
+4. Lancer :
+   ```
+   flutter run
+   ```
 
-Comment installer et exécuter votre projet localement.
+## Règles Firestore
 
-1.  Clonez le dépôt :
-    ```bash
-    git clone https://github.com/VotreNomUtilisateur/Nom-du-Depot.git
-    cd Nom-du-Depot
-    ```
-2.  Installez les dépendances :
-    ```bash
-    pip install -r requirements.txt
-    # ou
-    flutter pub get
-    ```
-3.  Lancez l'application :
-    ```bash
-    python app.py
-    # ou
-    flutter run
-    ```
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /films/{filmId}/commentaires/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.note is int
+        && request.resource.data.note >= 1 && request.resource.data.note <= 5
+        && request.resource.data.contenu is string
+        && request.resource.data.contenu.size() > 0
+        && request.resource.data.contenu.size() <= 1000;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+  }
+}
+```
 
-## 📁 Structure du Projet
+## Configuration Android requise
 
+- Gradle 8.11.1, plugin Android 8.9.1, Kotlin 2.4 ou plus récent
+- Java 17 (`compileOptions` et `kotlinOptions`), `compileSdk 36`, `minSdkVersion 23`
+- Plugin `com.google.gms.google-services` activé
+
+## Limites connues
+
+- Les films « sauvegardés » sont des fiches stockées localement, pas des vidéos.
+- La liste « Hors ligne » est propre à l'appareil, non liée au compte.
+- Les bandes-annonces dépendent de YouTube et de l'autorisation d'intégration de chaque vidéo.
+
+## Pistes d'évolution
+
+Connexion Google, rappels de sortie par notification, recommandations selon les favoris, tests automatisés et intégration continue.
+
+## Crédits
+
+Données et images : [TMDB](https://www.themoviedb.org). Cette application utilise l'API TMDB mais n'est ni approuvée ni certifiée par TMDB.

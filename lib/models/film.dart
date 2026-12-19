@@ -33,10 +33,12 @@ class Film {
       id: json['id'] is int ? json['id'] : int.parse(json['id'].toString()), // Assurez-vous que c'est un int
       titre: json['title'] ?? 'Titre non disponible',
       synopsis: json['overview'] ?? 'Synopsis non disponible', // Changement de 'synopsis' à 'overview'
-      afficheUrl: 'https://image.tmdb.org/t/p/w500${json["poster_path"] ?? ''}', // Correction de la syntaxe
-      anneeSortie: json['release_date'] != null
-          ? int.parse(json['release_date'].substring(0, 4))
-          : 0, // Conversion en int
+      afficheUrl: json['poster_path'] != null
+        ? 'https://image.tmdb.org/t/p/w500${json['poster_path']}'
+        : '',
+      anneeSortie: (json['release_date'] ?? '').toString().length >= 4
+        ? int.tryParse(json['release_date'].substring(0, 4)) ?? 0
+        : 0,
       estTelecharge: false, // Ajoutez une valeur par défaut si nécessaire
     );
   }
@@ -52,4 +54,8 @@ class Film {
       estTelecharge: map['estTelecharge'] == 1, // Convertir int en booléen
     );
   }
+  @override
+  bool operator ==(Object other) => other is Film && other.id == id;
+  @override
+  int get hashCode => id.hashCode;
 }
